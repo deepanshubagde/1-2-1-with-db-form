@@ -182,10 +182,10 @@ function handleRequest(req, res) {
 
         saveSubmission(record);
 
-        // Check if webhook is configured
+        // Check if webhook is configured (skip if browser already dispatched directly)
         const config = readConfig();
         const webhookUrl = payload.googleSheetWebhookUrl || config.googleSheetWebhookUrl;
-        if (webhookUrl) {
+        if (webhookUrl && !payload.skipSheetForward) {
           forwardToGoogleSheet(webhookUrl, record);
         }
 

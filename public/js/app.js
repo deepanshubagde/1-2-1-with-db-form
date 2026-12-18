@@ -9,25 +9,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.APP_CONFIG.init().catch(err => console.warn('Config init:', err));
   }
 
-  // View Elements
-  const viewGateway = document.getElementById('view-gateway');
-  const viewNonMember = document.getElementById('view-non-member');
+  // Form Elements
   const viewMemberForm = document.getElementById('view-member-form');
   const navProgressText = document.getElementById('nav-progress-text');
   const formProgressWrap = document.getElementById('form-progress-wrap');
   const formProgressBar = document.getElementById('form-progress-bar');
-  const navBrand = document.getElementById('nav-brand');
 
-  // Gateway Step 1 Elements
-  const btnGatewayYes = document.getElementById('btn-gateway-yes');
-  const btnGatewayNo = document.getElementById('btn-gateway-no');
-  const gatewayNextWrap = document.getElementById('gateway-next-wrap');
-  const btnGatewayNext = document.getElementById('btn-gateway-next');
-
-  // Non-Member Step 2 Elements
-  const btnBackToGateway = document.getElementById('btn-back-to-gateway');
-
-  // Form Step 3 Elements
   const form = document.getElementById('qualifier-form');
   const btnSubmitForm = document.getElementById('btn-submit-form');
 
@@ -45,115 +32,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCloseAdmin = document.getElementById('btn-close-admin');
   const adminSubmissionsList = document.getElementById('admin-submissions-list');
 
-  // Current State
-  let currentStep = 'gateway'; // 'gateway' | 'non-member' | 'member-form'
-  let memberSelection = null; // 'yes' | 'no'
-
-  // View Switcher Function - Explicitly handles display & classes
-  function switchView(target) {
-    currentStep = target;
-
-    // First hide all views completely
-    if (viewGateway) {
-      viewGateway.classList.remove('active');
-      viewGateway.style.display = 'none';
-    }
-    if (viewNonMember) {
-      viewNonMember.classList.remove('active');
-      viewNonMember.style.display = 'none';
-    }
-    if (viewMemberForm) {
-      viewMemberForm.classList.remove('active');
-      viewMemberForm.style.display = 'none';
-    }
-
-    if (target === 'gateway') {
-      if (viewGateway) {
-        viewGateway.classList.add('active');
-        viewGateway.style.display = 'flex';
-      }
-      if (navProgressText) navProgressText.style.display = 'none';
-      if (formProgressWrap) formProgressWrap.style.display = 'none';
-    } else if (target === 'non-member') {
-      if (viewNonMember) {
-        viewNonMember.classList.add('active');
-        viewNonMember.style.display = 'flex';
-      }
-      if (navProgressText) navProgressText.style.display = 'none';
-      if (formProgressWrap) formProgressWrap.style.display = 'none';
-    } else if (target === 'member-form') {
-      if (viewMemberForm) {
-        viewMemberForm.classList.add('active');
-        viewMemberForm.style.display = 'block';
-      }
-      if (navProgressText) navProgressText.style.display = 'inline-block';
-      if (formProgressWrap) formProgressWrap.style.display = 'block';
-      updateProgress();
-    }
-
-    window.scrollTo(0, 0);
+  // Ensure direct form view is active immediately
+  if (viewMemberForm) {
+    viewMemberForm.classList.add('active');
+    viewMemberForm.style.display = 'block';
   }
+  if (navProgressText) navProgressText.style.display = 'inline-block';
+  if (formProgressWrap) formProgressWrap.style.display = 'block';
 
   // ==============================================================
-  // Step 1: Gateway Screen Logic
-  // ==============================================================
-  if (btnGatewayYes) {
-    btnGatewayYes.addEventListener('click', () => {
-      memberSelection = 'yes';
-      btnGatewayYes.classList.add('selected');
-      if (btnGatewayNo) btnGatewayNo.classList.remove('selected');
-      // Direct instant transition to one-page questionnaire (ultra-responsive tap)
-      setTimeout(() => {
-        switchView('member-form');
-      }, 40);
-    });
-  }
-
-  if (btnGatewayNo) {
-    btnGatewayNo.addEventListener('click', () => {
-      memberSelection = 'no';
-      btnGatewayNo.classList.add('selected');
-      if (btnGatewayYes) btnGatewayYes.classList.remove('selected');
-      // Direct instant transition to Non-Member Flow
-      setTimeout(() => {
-        switchView('non-member');
-      }, 40);
-    });
-  }
-
-  if (btnGatewayNext) {
-    btnGatewayNext.addEventListener('click', (e) => {
-      if (e) e.preventDefault();
-      switchView('member-form');
-    });
-  }
-
-  // Step 2: Non-Member Return Action
-  if (btnBackToGateway) {
-    btnBackToGateway.addEventListener('click', () => {
-      memberSelection = null;
-      if (btnGatewayYes) btnGatewayYes.classList.remove('selected');
-      if (btnGatewayNo) btnGatewayNo.classList.remove('selected');
-      switchView('gateway');
-    });
-  }
-
-  if (navBrand) {
-    navBrand.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (currentStep !== 'gateway') {
-        if (confirm('Return to the welcome screen? Any unsaved form answers will be reset.')) {
-          form.reset();
-          document.querySelectorAll('.question-card').forEach(c => c.classList.remove('has-error'));
-          document.querySelectorAll('.radio-tile').forEach(t => t.classList.remove('selected'));
-          switchView('gateway');
-        }
-      }
-    });
-  }
-
-  // ==============================================================
-  // Step 3: Form Progress & Interaction Logic
+  // Form Progress & Interaction Logic
   // ==============================================================
   const questionCards = Array.from(document.querySelectorAll('.question-card'));
 
@@ -312,31 +200,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const razorpayRedirectUrl = window.APP_CONFIG.RAZORPAY_CHECKOUT_URL || 'https://rzp.io/rzp/one-to-one-with-db';
     const payloadStr = JSON.stringify(payload);
 
-    // 1. Fire-and-forget submission to Local Backend with keepalive (guaranteed transmission during immediate navigation)
+    // 1. Direct submission to Google Sheets (sendBeacon survives instant redirect reliably; fetch keepalive fallback)
+    let sheetDispatched = false;
+    if (window.APP_CONFIG.GOOGLE_SHEET_WEBHOOK_URL) {
+      const webhookUrl = window.APP_CONFIG.GOOGLE_SHEET_WEBHOOK_URL;
+      try {
+        if (navigator.sendBeacon) {
+          sheetDispatched = navigator.sendBeacon(webhookUrl, payloadStr);
+        }
+        if (!sheetDispatched) {
+          fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: payloadStr,
+            keepalive: true
+          }).catch(err => console.warn('Google Sheet dispatch error:', err));
+          sheetDispatched = true;
+        }
+      } catch (err) {
+        console.warn('Google Sheet fetch error:', err);
+      }
+    }
+
+    // 2. Fire-and-forget submission to Local Backend (saves local backup; skips duplicate Sheet forward if browser dispatched)
     try {
+      const localPayloadStr = JSON.stringify({ ...payload, skipSheetForward: sheetDispatched });
       fetch('/api/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: payloadStr,
+        body: localPayloadStr,
         keepalive: true
       }).catch(err => console.warn('Local submit dispatch error:', err));
     } catch (err) {
       console.warn('Local submit fetch error:', err);
-    }
-
-    // 2. Fire-and-forget direct submission to Google Sheets if configured
-    if (window.APP_CONFIG.GOOGLE_SHEET_WEBHOOK_URL) {
-      try {
-        fetch(window.APP_CONFIG.GOOGLE_SHEET_WEBHOOK_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: payloadStr,
-          keepalive: true
-        }).catch(err => console.warn('Google Sheet dispatch error:', err));
-      } catch (err) {
-        console.warn('Google Sheet fetch error:', err);
-      }
     }
 
     // 3. Instant direct redirection: NO POP-UP, pure click-and-redirect

@@ -48,47 +48,21 @@ const htmlContent = fs.readFileSync(path.join(projectDir, 'public/index.html'), 
 assert(htmlContent.includes('/assets/header-counselling.png'), 'index.html points to custom header image');
 assert(htmlContent.includes('One-to-One Counselling with Mr. Deepanshu Bagde'), 'Header alt text and context properly configured');
 
-console.log('\n--- 3. GATEWAY (STEP 1) SPECIFICATION ---');
+console.log('\n--- 3. DIRECT FORM ENTRY SPECIFICATION ---');
 assert(
-  htmlContent.includes('/assets/monkhood-logo.jpg'),
-  'Step 1 Monkhood logo image integrated at top center'
+  !htmlContent.includes('id="view-gateway"') && !htmlContent.includes('Exclusive to Monkhood Members'),
+  'Member check gateway screen is completely removed'
 );
 assert(
-  htmlContent.includes('Exclusive to Monkhood Members'),
-  'Step 1 Exclusive to Monkhood Members badge is present'
+  !htmlContent.includes('id="view-non-member"') && !htmlContent.includes('Join the Monkhood Community'),
+  'Non-member redirect gate is completely removed'
 );
 assert(
-  htmlContent.includes('Secure your exclusive 1-on-1 session with Deepanshu Bagde. First, please confirm if you are currently an active member of the Monkhood community.'),
-  'Step 1 Gateway text matches exact prompt'
-);
-assert(
-  htmlContent.includes('Yes, I am a Monkhood Member') && htmlContent.includes('No, I am not a Monkhood Member'),
-  'Step 1 Buttons A and B match exact text'
-);
-assert(
-  !htmlContent.includes('Next: Complete Qualifier Form'),
-  'Step 1 Next button is removed (direct 1-click redirection enabled)'
+  htmlContent.includes('class="view-section member-form-view active"') && htmlContent.includes('style="display: block;"'),
+  'Qualifier form loads directly on initial page visit'
 );
 
-console.log('\n--- 4. NON-MEMBER FLOW (STEP 2) SPECIFICATION ---');
-assert(
-  htmlContent.includes('These 1-on-1 breakthrough sessions are currently reserved exclusively for Monkhood Community Members. We’d love to welcome you inside! Click below to join the family and unlock your access to personalized mentorship.'),
-  'Step 2 Non-member message matches exact prompt'
-);
-assert(
-  htmlContent.includes('monkhood-club-banner.jpg'),
-  'Step 2 Monkhood Club banner is integrated'
-);
-assert(
-  htmlContent.includes('Join the Monkhood Community'),
-  'Step 2 CTA button matches exact prompt'
-);
-assert(
-  htmlContent.includes('https://join.monkhoodclub.com'),
-  'Step 2 Redirect link points exactly to https://join.monkhoodclub.com'
-);
-
-console.log('\n--- 5. MEMBER FORM (STEP 3) 13 QUESTIONS SPECIFICATION ---');
+console.log('\n--- 4. QUALIFIER FORM 13 QUESTIONS SPECIFICATION ---');
 const expectedQuestions = [
   'Full Name',
   'Email Address',
